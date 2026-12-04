@@ -1,11 +1,11 @@
 export function StoreButtons() {
   return (
     <div className="store-pair" role="group" aria-label="Mainfeed mobile apps">
-      <button
-        type="button"
-        className="store-badge"
-        disabled
+      <a
+        href="https://play.google.com/store/apps/details?id=com.mainfeed"
+        className="store-badge cursor-pointer"
         aria-label="App Store"
+        target="_blank"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path
@@ -17,12 +17,12 @@ export function StoreButtons() {
           <small>Download on the</small>
           <strong>App Store</strong>
         </span>
-      </button>
-      <button
-        type="button"
-        className="store-badge"
-        disabled
+      </a>
+      <a
+        href="https://apps.apple.com/kz/app/mainfeed-life-in-pics/id6783309628"
+        className="store-badge cursor-pointer"
         aria-label="Google Play"
+        target="_blank"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path
@@ -34,7 +34,7 @@ export function StoreButtons() {
           <small>GET IT ON</small>
           <strong>Google Play</strong>
         </span>
-      </button>
+      </a>
     </div>
   );
 }
