@@ -2,7 +2,7 @@ export function StoreButtons() {
   return (
     <div className="store-pair" role="group" aria-label="Mainfeed mobile apps">
       <a
-        href="https://play.google.com/store/apps/details?id=com.mainfeed"
+        href="https://apps.apple.com/kz/app/mainfeed-life-in-pics/id6783309628"
         className="store-badge cursor-pointer"
         aria-label="App Store"
         target="_blank"
@@ -19,7 +19,7 @@ export function StoreButtons() {
         </span>
       </a>
       <a
-        href="https://apps.apple.com/kz/app/mainfeed-life-in-pics/id6783309628"
+        href="https://play.google.com/store/apps/details?id=com.mainfeed"
         className="store-badge cursor-pointer"
         aria-label="Google Play"
         target="_blank"
