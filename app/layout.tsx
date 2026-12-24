@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import "./globals.css";
+import GoogleAnalytics from "@/shared/lib/google-analytics";
 
 export const metadata: Metadata = {
   title: "Mainfeed - Your life is the main feed",
@@ -20,7 +21,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           type="image/webp"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Suspense>
+          <GoogleAnalytics strategy="beforeInteractive" />
+        </Suspense>
+      </body>
     </html>
   );
 }
