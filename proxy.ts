@@ -8,28 +8,102 @@ const TRY_NOW_URLS = {
 } as const;
 
 const GA_URL = "https://www.google-analytics.com/mp/collect";
-const MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
-const API_SECRET = process.env.GA_API_SECRET;
 
-async function sendGAEvent(
-  event: string,
-  redirectUrl: string,
-  clientId: string,
-) {
-  if (!MEASUREMENT_ID || !API_SECRET) return;
+interface UtmParams {
+  source?: string;
+  medium?: string;
+  campaign?: string;
+  term?: string;
+  content?: string;
+  rawQueryString: string;
+}
+
+function extractUtmParams(searchParams: URLSearchParams): UtmParams {
+  const source = searchParams.get("utm_source")?.trim() || undefined;
+  const medium = searchParams.get("utm_medium")?.trim() || undefined;
+  const campaign = searchParams.get("utm_campaign")?.trim() || undefined;
+  const term = searchParams.get("utm_term")?.trim() || undefined;
+  const content = searchParams.get("utm_content")?.trim() || undefined;
+
+  const utmEntries = [
+    source ? ["utm_source", source] : null,
+    medium ? ["utm_medium", medium] : null,
+    campaign ? ["utm_campaign", campaign] : null,
+    term ? ["utm_term", term] : null,
+    content ? ["utm_content", content] : null,
+  ].filter((entry): entry is [string, string] => entry !== null);
+
+  const rawQueryString = new URLSearchParams(utmEntries).toString();
+
+  return { source, medium, campaign, term, content, rawQueryString };
+}
+
+function buildTargetUrl(params: {
+  isAndroid: boolean;
+  isIos: boolean;
+  req: NextRequest;
+  utm: UtmParams;
+}): string {
+  const { isAndroid, isIos, req, utm } = params;
+
+  if (isAndroid) {
+    if (!utm.rawQueryString) return TRY_NOW_URLS.android;
+    const url = new URL(TRY_NOW_URLS.android);
+    url.searchParams.set("referrer", utm.rawQueryString);
+    return url.toString();
+  }
+
+  if (isIos) {
+    return TRY_NOW_URLS.ios;
+  }
+
+  const fallbackUrl = new URL(TRY_NOW_URLS.fallbackPath, req.url);
+  req.nextUrl.searchParams.forEach((value, key) => {
+    fallbackUrl.searchParams.set(key, value);
+  });
+  return fallbackUrl.toString();
+}
+
+async function sendGAEvent(params: {
+  event: string;
+  targetUrl: string;
+  pageLocation: string;
+  referer: string | null;
+  userAgent: string;
+  clientId: string;
+  utm: UtmParams;
+}) {
+  const measurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+  const apiSecret = process.env.GA_API_SECRET;
+  if (!measurementId || !apiSecret) return;
 
   try {
     await fetch(
-      `${GA_URL}?measurement_id=${encodeURIComponent(MEASUREMENT_ID)}&api_secret=${encodeURIComponent(API_SECRET)}`,
+      `${GA_URL}?measurement_id=${encodeURIComponent(measurementId)}&api_secret=${encodeURIComponent(apiSecret)}`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "User-Agent": params.userAgent,
+        },
+        signal: AbortSignal.timeout(1500),
         body: JSON.stringify({
-          client_id: clientId,
+          client_id: params.clientId,
           events: [
             {
-              name: event,
-              params: { path: redirectUrl },
+              name: params.event,
+              params: {
+                path: params.targetUrl,
+                page_location: params.pageLocation,
+                page_referrer: params.referer ?? undefined,
+                source: params.utm.source,
+                medium: params.utm.medium,
+                campaign: params.utm.campaign,
+                term: params.utm.term,
+                content: params.utm.content,
+                engagement_time_msec: 100,
+                transport_type: "server_proxy",
+              },
             },
           ],
         }),
@@ -64,11 +138,8 @@ export async function proxy(req: NextRequest) {
 
   const isAndroid = detectedOS === "Android" || /Android/i.test(rawUserAgent);
 
-  const targetUrl = isAndroid
-    ? TRY_NOW_URLS.android
-    : isIos
-      ? TRY_NOW_URLS.ios
-      : new URL(TRY_NOW_URLS.fallbackPath, req.url).toString();
+  const utm = extractUtmParams(req.nextUrl.searchParams);
+  const targetUrl = buildTargetUrl({ isAndroid, isIos, req, utm });
 
   const eventName = isAndroid
     ? "trynow_googleplay"
@@ -79,7 +150,15 @@ export async function proxy(req: NextRequest) {
   const gaCookie = req.cookies.get("_ga")?.value;
   const clientId = resolveClientId(gaCookie);
 
-  await sendGAEvent(eventName, targetUrl, clientId);
+  await sendGAEvent({
+    event: eventName,
+    targetUrl,
+    pageLocation: req.url,
+    referer: req.headers.get("referer"),
+    userAgent: rawUserAgent,
+    clientId,
+    utm,
+  });
 
   const res = NextResponse.redirect(targetUrl, 302);
   res.headers.set(
@@ -90,6 +169,8 @@ export async function proxy(req: NextRequest) {
   if (!gaCookie) {
     res.cookies.set("_ga", `GA1.1.${clientId}`, {
       maxAge: 60 * 60 * 24 * 365,
+      path: "/",
+      sameSite: "lax",
     });
   }
 
