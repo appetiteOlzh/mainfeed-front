@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Suspense, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import "./globals.css";
 import GoogleAnalytics from "@/shared/lib/google-analytics";
 
@@ -23,9 +23,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
-        <Suspense>
-          <GoogleAnalytics strategy="beforeInteractive" />
-        </Suspense>
+        <GoogleAnalytics />
       </body>
     </html>
   );
